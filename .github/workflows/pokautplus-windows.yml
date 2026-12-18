@@ -30,13 +30,38 @@ jobs:
           architecture: x64
       - name: Install native build prerequisites
         run: python -m pip install pybind11 pytest
+      - name: Set up MSVC environment (Windows)
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+          if ($LASTEXITCODE -ne 0) {
+            throw "vcvars64.bat failed with exit code $LASTEXITCODE"
+          }
+          foreach ($line in $vcvars) {
+            # Skip anything that isn't a NAME=value line.
+            if ($line -notmatch '^([^=]+)=(.*)$') {
+              continue
+            }
+            $name = $Matches[1]
+            $value = $Matches[2]
+            if ([Environment]::GetEnvironmentVariable($name) -ne $value) {
+              "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              [Environment]::SetEnvironmentVariable($name, $value)
+            }
+          }
+          if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
+            throw "cl.exe isn't on PATH after vcvars64.bat"
+          }
+          Get-Command cl, link, clang-cl, ninja, cmake -ErrorAction SilentlyContinue | Format-Table Name, Version, Source -AutoSize
+
       - name: Build GUI-free controller module
         shell: pwsh
         run: |
           $python = (Get-Command python).Source
-          cmake -S SerialPrograms -B SerialPrograms/bin-pokautplus -G "Visual Studio 17 2022" -A x64 -DPA_CORE_ONLY=ON -DPA_PYTHON_BINDINGS=ON -DCOMMAND_LINE_EXE=OFF -DPA_ASSEMBLY_LISTINGS=OFF "-DPython_EXECUTABLE=$python"
+          cmake -S SerialPrograms -B SerialPrograms/bin-pokautplus -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DPA_CORE_ONLY=ON -DPA_PYTHON_BINDINGS=ON -DCOMMAND_LINE_EXE=OFF -DPA_ASSEMBLY_LISTINGS=OFF "-DPython_EXECUTABLE=$python"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build SerialPrograms/bin-pokautplus --target _pa_core --config Release --parallel
+          cmake --build SerialPrograms/bin-pokautplus --target _pa_core --config Release --parallel 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test compiled native module and upstream Python bindings
         working-directory: SerialPrograms/Source/PythonBindings
