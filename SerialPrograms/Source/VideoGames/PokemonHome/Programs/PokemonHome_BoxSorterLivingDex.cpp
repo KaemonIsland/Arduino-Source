@@ -157,6 +157,12 @@ BoxSorterLivingDex::BoxSorterLivingDex()
           LockMode::LOCK_WHILE_RUNNING,
           false
     )
+    , READ_IV_JUDGE(
+        "<b>Read IV Judge ratings (Dry Run only):</b><br>Read the six individual Judge ratings from English HOME summaries "
+        "and include them in the JSON exports. This does not change the Living Dex sorting rules.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , VERIFY_SORT(
         "<b>Verify Sort:</b><br>Rescan the sorted boxes and report any misplaced Pokémon.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -176,6 +182,7 @@ BoxSorterLivingDex::BoxSorterLivingDex()
     PA_ADD_OPTION(OT_NAME);
     PA_ADD_OPTION(OUTPUT_FILE);
     PA_ADD_OPTION(DRY_RUN);
+    PA_ADD_OPTION(READ_IV_JUDGE);
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         PA_ADD_OPTION(VERIFY_SORT);
     }
@@ -305,6 +312,10 @@ bool BoxSorterLivingDex::is_viable_for_dex(
 }
 
 void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    if (READ_IV_JUDGE && !DRY_RUN){
+        throw UserSetupError(env.logger(), "Read IV Judge ratings requires Dry Run. No Pokemon will be moved.");
+    }
+    const bool scan_judge = READ_IV_JUDGE ? true : false;
     StartProgramChecks::check_performance_class_wired_or_wireless(context);
 
     std::string path;
@@ -446,11 +457,11 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
     const size_t reject_box_count = REJECT_BOX_END - REJECT_BOX_START + 1;
     auto living_dex_boxes_data = scan_box_range(
         env, context, first_living_box, living_dex_box_count,
-        sort_preferences, OT_NAME_LANGUAGE, Language::None
+        sort_preferences, OT_NAME_LANGUAGE, Language::None, scan_judge
     );
     auto reject_boxes_data = scan_box_range(
         env, context, first_reject_box, reject_box_count,
-        sort_preferences, OT_NAME_LANGUAGE, Language::None
+        sort_preferences, OT_NAME_LANGUAGE, Language::None, scan_judge
     );
 
     if (DRY_RUN){

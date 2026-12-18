@@ -231,6 +231,22 @@ jobs:
             echo "https://github.com/${{github.repository_owner}}/Packages/commit/$(git -C Arduino-Source/Packages rev-parse HEAD)"
           } > ${{env.UPLOAD_FOLDER}}/version.txt
 
+      # CI CMake intentionally skips Qt deployment; package dependencies for Windows artifacts.
+      - name: Deploy Qt runtime for Windows artifact
+        if: inputs.upload-build && startsWith(inputs.os, 'windows')
+        shell: pwsh
+        run: |
+          $exe = (Get-Item (Join-Path $env:UPLOAD_FOLDER 'SerialPrograms.exe')).FullName
+          $bin = Split-Path $exe
+          $deploy = (Get-Command windeployqt.exe -ErrorAction Stop).Source
+          & $deploy --release --dir $bin $exe
+          if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }
+          foreach ($dll in @('Qt6Core.dll','Qt6MultimediaWidgets.dll','Qt6QuickWidgets.dll','Qt6Svg.dll','Qt6SerialPort.dll','platforms/qwindows.dll')) {
+            if (!(Test-Path (Join-Path $bin $dll) -PathType Leaf)) {
+              throw "Required runtime dependency missing: $dll"
+            }
+          }
+
       # Leave out the static libraries, which only the build itself uses. With debug info,
       # SerialProgramsLib.lib alone was over 1 GB uncompressed.
       - name: Upload Build

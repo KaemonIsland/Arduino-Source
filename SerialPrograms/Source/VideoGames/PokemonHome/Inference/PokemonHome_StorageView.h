@@ -17,6 +17,8 @@ namespace PokemonHome{
 
 // These locations are the same for both Box View and Page View.
 inline const ImageFloatBox STORAGE_HEADER_STRIP(0.17, 0.083, 0.16, 0.004);
+// Box View has a full-width Pokemon details bar; Page View has only a left-side box card.
+inline const ImageFloatBox STORAGE_BOX_DETAILS_BAR(0.55, 0.794, 0.40, 0.025);
 inline const ImageFloatBox STORAGE_PLUS_BUTTON(0.100, 0.940, 0.107, 0.057);
 inline const ImageFloatBox STORAGE_CANCEL_BUTTON(0.100, 0.956, 0.107, 0.041);
 
@@ -35,6 +37,16 @@ inline StorageViewHeader classify_storage_header(const ImageViewRGB32& screen){
     // Both headers are teal. Page View has a stronger blue channel.
     if (color.g <= color.r + 80){
         return StorageViewHeader::Unknown;
+    }
+    // Capture color shifts can make a teal Box View header look blue.
+    // Confirm the wide teal details bar before calling that screen Page View.
+    const ImageViewRGB32 details = extract_box_reference(screen, STORAGE_BOX_DETAILS_BAR);
+    if (details){
+        const FloatPixel bar = image_average(details);
+        if (bar.g > bar.r + 70 && bar.b > bar.r + 70
+            && bar.b < bar.g + 35 && bar.g < bar.b + 35){
+            return StorageViewHeader::BoxView;
+        }
     }
     if (color.b > color.g + 15){
         return StorageViewHeader::PageView;
