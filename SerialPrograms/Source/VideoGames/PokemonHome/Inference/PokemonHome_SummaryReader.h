@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonHome_SummaryReader_H
 #define PokemonAutomation_PokemonHome_SummaryReader_H
 
+#include <array>
 #include <string>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
@@ -31,6 +32,10 @@ public:
     std::string read_ability(Logger& logger, Language language, const ImageViewRGB32& screen) const;
     std::string read_language_of_origin(const ImageViewRGB32& screen) const;
     int read_level(Logger& logger, const ImageViewRGB32& screen) const;
+
+    // English HOME Judge screen. Empty strings represent unreadable or unavailable ratings.
+    bool is_judge_view(const ImageViewRGB32& screen) const;
+    std::array<std::string, 6> read_judge_ratings(const ImageViewRGB32& screen) const;
 
 private:
     Color m_color;

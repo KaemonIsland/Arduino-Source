@@ -1,16 +1,11 @@
-name: Package HOME scanner with Qt
+name: Package HOME build with Qt (manual fallback)
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Successful Windows smart-home-scanner build run ID
+        description: Successful Windows Default pokautplus-mvp build run ID
         required: true
-        default: '50360346398'
-  push:
-    branches: [pokautplus-mvp]
-    paths:
-      - '.github/workflows/package-home-scanner.yml'
 
 permissions:
   contents: read
@@ -21,7 +16,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     env:
-      SOURCE_RUN_ID: ${{ inputs.run_id || '50360346398' }}
+      SOURCE_RUN_ID: ${{ inputs.run_id }}
     steps:
       - name: Download successful scanner build
         shell: pwsh
@@ -30,8 +25,8 @@ jobs:
         run: |
           $build = gh run view $env:SOURCE_RUN_ID --repo $env:GITHUB_REPOSITORY --json conclusion,headBranch,workflowName | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect source run' }
-          if ($build.conclusion -ne 'success' -or $build.headBranch -ne 'smart-home-scanner' -or $build.workflowName -ne 'C++ CI Serial Programs Windows Default') {
-            throw 'Expected a successful Windows Default run for smart-home-scanner'
+          if ($build.conclusion -ne 'success' -or $build.headBranch -ne 'pokautplus-mvp' -or $build.workflowName -ne 'C++ CI Serial Programs Windows Default') {
+            throw 'Expected a successful Windows Default run for pokautplus-mvp'
           }
           gh run download $env:SOURCE_RUN_ID --repo $env:GITHUB_REPOSITORY --name "Serial Programs (os=windows-2025 - compiler=default)" --dir runtime
           if ($LASTEXITCODE -ne 0) { throw 'Source artifact download failed' }
@@ -75,6 +70,6 @@ jobs:
       - name: Upload complete scanner bundle
         uses: actions/upload-artifact@v7
         with:
-          name: SmartHomeScanner-windows-x64-Qt6.10.2
+          name: PokAutPlus-HOME-windows-x64-Qt6.10.2
           path: runtime/
           if-no-files-found: error

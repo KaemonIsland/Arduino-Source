@@ -12,6 +12,7 @@
 #include "Programs/PokemonHome_PageSwap.h"
 #include "Programs/PokemonHome_BoxSorter.h"
 #include "Programs/PokemonHome_BoxSorterLivingDex.h"
+#include "Programs/PokemonHome_SmartCollectionScanner.h"
 #include "Programs/PokemonHome_GenerateNameOCR.h"
 
 #include "Programs/TestPrograms/PokemonHome_ReadSummaryScreen.h"
@@ -40,6 +41,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<PokemonHome::PageSwap>());
     ret.emplace_back(make_SingleSwitchProgram<PokemonHome::BoxSorter>());
     ret.emplace_back(make_SingleSwitchProgram<PokemonHome::BoxSorterLivingDex>());
+    ret.emplace_back(make_SingleSwitchProgram<PokemonHome::SmartCollectionScanner>());
     if (IS_BETA_VERSION || STATIC_GLOBALS.DEVELOPER_MODE){
     }
 //    ret.emplace_back("---- Trading ----");

@@ -29,7 +29,8 @@ std::vector<std::optional<Pokemon::CollectedPokemonInfo>> scan_box_range(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     size_t first_box, size_t box_count,
     const std::vector<Pokemon::SortingRule>& sort_preferences,
-    Language ot_name_language, Language home_language
+    Language ot_name_language, Language home_language,
+    bool scan_judge = false
 );
 
 struct BoxSortRange{
@@ -50,7 +51,8 @@ void read_summary_screen(
     SingleSwitchProgramEnvironment& env,
     Pokemon::CollectedPokemonInfo& cur_pokemon_info,
     Language ot_name_language = Language::None,
-    Language home_language = Language::None
+    Language home_language = Language::None,
+    bool scan_judge = false
 );
 
 void print_boxes_data(
