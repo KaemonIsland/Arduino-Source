@@ -457,7 +457,38 @@ private:
     std::string m_expected;
 };
 
+class Test_JudgeLabel : public UnitTest{
+public:
+    Test_JudgeLabel(std::string input, std::string expected)
+        : UnitTest("PokemonHome::JudgeLabel - " + input)
+        , m_input(std::move(input))
+        , m_expected(std::move(expected))
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::string actual = canonical_judge_rating(normalize_judge_text(m_input));
+        if (actual != m_expected){
+            return UnitTestResult("Expected: " + m_expected + ", received: " + actual);
+        }
+        return true;
+    }
+
+private:
+    std::string m_input;
+    std::string m_expected;
+};
+
 void add_tests_SummaryReader(UnitTestDatabase& database){
+    database.add<Test_JudgeLabel>("Best", "best");
+    database.add<Test_JudgeLabel>("Fantastic", "fantastic");
+    database.add<Test_JudgeLabel>("Very good", "very good");
+    database.add<Test_JudgeLabel>("Pretty good", "pretty good");
+    database.add<Test_JudgeLabel>("Decent", "decent");
+    database.add<Test_JudgeLabel>("No good", "no good");
+    database.add<Test_JudgeLabel>("Hyper trained!", "hyper trained");
+    database.add<Test_JudgeLabel>("Be", "");
+    database.add<Test_JudgeLabel>("31", "");
+    database.add<Test_JudgeLabel>("Judge", "");
     //Numbers
     database.add<Test_SummaryReader_Numbers>("PokemonHome/SummaryScreen/annihilape_Regular.png", 979, 493124, 75);
     database.add<Test_SummaryReader_Numbers>("PokemonHome/SummaryScreen/bidoof_Regular.png", 399, 4610, 5);

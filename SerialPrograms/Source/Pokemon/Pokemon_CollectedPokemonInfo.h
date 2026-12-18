@@ -47,7 +47,7 @@ struct CollectedPokemonInfo{
     std::string language_of_origin = "";
     uint8_t level = 0; // 0 when not read by the program.
     // Absent for regular scans. Empty individual labels mean unknown, not low IV.
-    std::optional<std::array<std::string, 6>> judge_ratings;
+    std::optional<std::array<std::string, 6>> judge_ratings = std::nullopt;
 };
 
 bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs);

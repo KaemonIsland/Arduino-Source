@@ -206,7 +206,7 @@ static void enter_judge_view(SingleSwitchProgramEnvironment& env, ProControllerC
     SummaryScreenDetector summary;
     for (size_t attempt = 0; attempt < 3; attempt++){
         const VideoSnapshot screen = env.console.video().snapshot();
-        if (!summary.detect(screen)){
+        if (!screen || !summary.detect(screen)){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT, "Lost HOME summary screen during Judge scan.", env.console
             );
@@ -252,8 +252,8 @@ std::vector<std::optional<CollectedPokemonInfo>> scan_box_range(
         if (scan_judge){
             const VideoSnapshot screen = env.console.video().snapshot();
             BoxViewDetector box_view;
-            const auto selection = SelectionArrowDetector().detect(screen);
-            if (!box_view.detect(screen, false) || !selection || selection->is_hand
+            const auto selection = screen ? SelectionArrowDetector().detect(screen) : std::nullopt;
+            if (!screen || !box_view.detect(screen, false) || !selection || selection->is_hand
                 || selection->mode != BoxSelectionMode::Normal
                 || selection->location != BoxSelectionLocation::Grid
                 || selection->row != first_pokemon_slot[0] || selection->column != first_pokemon_slot[1]

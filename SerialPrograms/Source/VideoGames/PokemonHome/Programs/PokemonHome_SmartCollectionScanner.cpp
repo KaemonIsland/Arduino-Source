@@ -57,8 +57,8 @@ void SmartCollectionScanner::program(SingleSwitchProgramEnvironment& env, ProCon
     // Require the box grid, red normal cursor and an empty hand before sending inputs.
     const VideoSnapshot screen = env.console.video().snapshot();
     BoxViewDetector box_view;
-    const auto selection = SelectionArrowDetector().detect(screen);
-    if (!box_view.detect(screen, false) || !selection || selection->is_hand
+    const auto selection = screen ? SelectionArrowDetector().detect(screen) : std::nullopt;
+    if (!screen || !box_view.detect(screen, false) || !selection || selection->is_hand
         || selection->mode != BoxSelectionMode::Normal || selection->location != BoxSelectionLocation::Grid
     ){
         throw UserSetupError(env.logger(), "Open the HOME box grid with the normal red cursor and no Pokemon held before starting.");
