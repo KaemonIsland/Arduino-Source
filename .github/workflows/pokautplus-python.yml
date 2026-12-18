@@ -1,0 +1,31 @@
+name: PokAutPlus Python tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pokautplus-mvp, main]
+    paths:
+      - 'PokAutPlus/**'
+      - '.github/workflows/pokautplus-python.yml'
+  pull_request:
+    paths:
+      - 'PokAutPlus/**'
+      - '.github/workflows/pokautplus-python.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test plugins and fake hardware without native compilation
+        working-directory: PokAutPlus
+        run: |
+          python -m unittest discover -s tests -v
+          python -m unittest discover -s plugins/home-sorter -p "test_*.py" -v
+          python -m pokautplus probe --fake --tap-right

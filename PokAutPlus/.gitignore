@@ -1,0 +1,8 @@
+.venv/
+native/
+__pycache__/
+*.pyc
+*.png
+*.webp
+collection-preview.json
+*.sqlite*

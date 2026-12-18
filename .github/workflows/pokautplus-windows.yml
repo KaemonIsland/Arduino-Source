@@ -1,0 +1,74 @@
+name: PokAutPlus Windows native
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pokautplus-mvp]
+    paths:
+      - '.github/workflows/pokautplus-windows.yml'
+      - 'SerialPrograms/Source/PythonBindings/**'
+      - 'SerialPrograms/Source/Integrations/PybindSwitchController.*'
+      - 'SerialPrograms/cmake/**'
+      - 'SerialPrograms/CMakeLists.txt'
+      - 'Common/**'
+      - '3rdParty-Core/**'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install native build prerequisites
+        run: python -m pip install pybind11 pytest
+      - name: Build GUI-free controller module
+        shell: pwsh
+        run: |
+          $python = (Get-Command python).Source
+          cmake -S SerialPrograms -B SerialPrograms/bin-pokautplus -G "Visual Studio 17 2022" -A x64 -DPA_CORE_ONLY=ON -DPA_PYTHON_BINDINGS=ON -DCOMMAND_LINE_EXE=OFF -DPA_ASSEMBLY_LISTINGS=OFF "-DPython_EXECUTABLE=$python"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build SerialPrograms/bin-pokautplus --target _pa_core --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test compiled native module and upstream Python bindings
+        working-directory: SerialPrograms/Source/PythonBindings
+        run: |
+          python -c "from pokemon_automation._core import core; print(core())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest -q
+      - name: Stage standalone application
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item PokAutPlus/* dist -Recurse
+          Copy-Item LICENSE dist/LICENSE-upstream.txt
+          New-Item -ItemType Directory -Path dist/native | Out-Null
+          Copy-Item SerialPrograms/Source/PythonBindings/pokemon_automation dist/native/ -Recurse
+          Get-ChildItem dist -Directory -Recurse -Filter __pycache__ | Remove-Item -Recurse -Force
+          if (!(Get-ChildItem dist/native/pokemon_automation -Filter "_pa_core*.pyd")) {
+            throw "Native extension missing"
+          }
+      - name: Verify packaged application
+        working-directory: dist
+        run: |
+          python -c "from pokautplus.hardware import bindings; bindings(); from pokemon_automation._core import core; print(core())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s plugins/home-sorter -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pokautplus probe --fake --tap-right
+      - name: Upload Windows Python 3.12 x64 bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: PokAutPlus-windows-x64-py312
+          path: dist/
+          if-no-files-found: error
