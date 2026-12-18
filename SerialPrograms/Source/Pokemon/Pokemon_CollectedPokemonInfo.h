@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_Pokemon_CollectedPokemonInfo_H
 #define PokemonAutomation_Pokemon_CollectedPokemonInfo_H
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <optional>
@@ -45,6 +46,8 @@ struct CollectedPokemonInfo{
     OriginMark origin_mark = OriginMark::NONE;
     std::string language_of_origin = "";
     uint8_t level = 0; // 0 when not read by the program.
+    // Absent for regular scans. Empty individual labels mean unknown, not low IV.
+    std::optional<std::array<std::string, 6>> judge_ratings;
 };
 
 bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs);
