@@ -37,7 +37,8 @@ bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs
            lhs.tera_type == rhs.tera_type &&
            lhs.origin_mark == rhs.origin_mark &&
            lhs.language_of_origin == rhs.language_of_origin &&
-           lhs.level == rhs.level;
+           lhs.level == rhs.level &&
+           lhs.judge_ratings == rhs.judge_ratings;
 }
 
 
@@ -227,6 +228,35 @@ void save_boxes_data_to_json(
             pokemon["tera_type"] = POKEMON_TERA_TYPE_SLUGS().get_string(current_pokemon->tera_type);
             pokemon["origin_mark"] = ORIGIN_MARK_SLUGS().get_string(current_pokemon->origin_mark);
             pokemon["language_of_origin"] = current_pokemon->language_of_origin;
+            if (current_pokemon->judge_ratings){
+                const std::array<const char*, 6> stat_names = {
+                    "hp", "attack", "defense", "special_attack", "special_defense", "speed",
+                };
+                JsonObject ratings;
+                bool complete = true;
+                size_t best_count = 0;
+                size_t hyper_trained_count = 0;
+                for (size_t stat = 0; stat < stat_names.size(); stat++){
+                    const std::string& label = (*current_pokemon->judge_ratings)[stat];
+                    if (label.empty()){
+                        ratings[stat_names[stat]] = JsonValue();
+                        complete = false;
+                    }else{
+                        ratings[stat_names[stat]] = label;
+                        best_count += label == "best";
+                        hyper_trained_count += label == "hyper trained";
+                    }
+                }
+                pokemon["judge_ratings"] = std::move(ratings);
+                pokemon["judge_complete"] = complete;
+                if (complete){
+                    pokemon["best_count"] = best_count;
+                    pokemon["hyper_trained_count"] = hyper_trained_count;
+                }else{
+                    pokemon["best_count"] = JsonValue();
+                    pokemon["hyper_trained_count"] = JsonValue();
+                }
+            }
         }
         pokemon_data.push_back(std::move(pokemon));
     }

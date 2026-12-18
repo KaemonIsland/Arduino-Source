@@ -97,6 +97,7 @@ private:
     // Setup options
     StringOption OUTPUT_FILE;
     BooleanCheckBoxOption DRY_RUN;
+    BooleanCheckBoxOption READ_IV_JUDGE;
     BooleanCheckBoxOption VERIFY_SORT;
     EventNotificationsOption NOTIFICATIONS;
 };

@@ -2035,6 +2035,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxNavigator.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorter.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorter.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_SmartCollectionScanner.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_SmartCollectionScanner.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex_Tests.cpp

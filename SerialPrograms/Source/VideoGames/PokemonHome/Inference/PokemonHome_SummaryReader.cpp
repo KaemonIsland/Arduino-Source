@@ -4,7 +4,9 @@
  *
  */
 
+#include <array>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -14,6 +16,7 @@
 #include "Common/Cpp/Strings/Unicode.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonTools/Images/ImageFilter.h"
 #include "CommonTools/OCR/OCR_NumberReader.h"
@@ -110,6 +113,84 @@ std::string read_text(
         }
     }
     return utf32_to_str(OCR::normalize_utf32(best_raw));
+}
+
+// Strict label matching: normalize case/spacing but never accept a partial label.
+std::string normalize_judge_text(std::string_view raw){
+    std::string label;
+    for (char ch : raw){
+        if (ch >= 'A' && ch <= 'Z'){
+            label += static_cast<char>(ch - 'A' + 'a');
+        }else if (ch >= 'a' && ch <= 'z'){
+            label += ch;
+        }else if (ch != ' ' && ch != '\r' && ch != '\n' && ch != '\t' && ch != '!'){
+            return "";
+        }
+    }
+    return label;
+}
+
+std::string canonical_judge_rating(const std::string& label){
+    if (label == "best"){
+        return "best";
+    }
+    if (label == "fantastic"){
+        return "fantastic";
+    }
+    if (label == "verygood"){
+        return "very good";
+    }
+    if (label == "prettygood"){
+        return "pretty good";
+    }
+    if (label == "decent"){
+        return "decent";
+    }
+    if (label == "nogood"){
+        return "no good";
+    }
+    if (label == "hypertrained"){
+        return "hyper trained";
+    }
+    return "";
+}
+
+ImageFloatBox judge_box(double x1, double y1, double x2, double y2){
+    return {x1 / 1920.0, y1 / 1080.0, (x2 - x1) / 1920.0, (y2 - y1) / 1080.0};
+}
+
+std::string read_judge_text(const ImageViewRGB32& screen, const ImageFloatBox& box, bool banner){
+    const ImageViewRGB32 crop = extract_box_reference(screen, box);
+    if (crop.width() == 0 || crop.height() == 0){
+        return "";
+    }
+    const ImageRGB32 enlarged = crop.scale_to(crop.width() * 3, crop.height() * 3);
+    const std::array<uint32_t, 3> thresholds = banner
+        ? std::array<uint32_t, 3>{0xffbcbcbc, 0xffc8c8c8, 0xffd4d4d4}
+        : std::array<uint32_t, 3>{0xff696969, 0xff7d7d7d, 0xff919191};
+    std::string agreed;
+    size_t matches = 0;
+    for (uint32_t threshold : thresholds){
+        const ImageRGB32 filtered = to_blackwhite_rgb32_range(
+            enlarged, true, banner ? threshold : 0xff000000, banner ? 0xffffffff : threshold
+        );
+        const std::string raw = normalize_judge_text(
+            OCR::ocr_read(Language::English, filtered, OCR::PageSegMode::SINGLE_LINE)
+        );
+        const std::string candidate = banner
+            ? (raw == "judge" ? raw : "")
+            : canonical_judge_rating(raw);
+        if (candidate.empty()){
+            continue;
+        }
+        if (!agreed.empty() && candidate != agreed){
+            return "";
+        }
+        agreed = candidate;
+        matches++;
+    }
+    // Require two consistent reads. An unavailable/conflicting label is unknown.
+    return matches >= 2 ? agreed : "";
 }
 
 int read_number(
@@ -219,6 +300,25 @@ int SummaryReader::read_level(Logger& logger, const ImageViewRGB32& screen) cons
         logger.warning("Failed to read level from summary screen.");
         return -1;
     }
+}
+
+bool SummaryReader::is_judge_view(const ImageViewRGB32& screen) const{
+    return read_judge_text(screen, judge_box(120, 188, 325, 233), true) == "judge";
+}
+
+std::array<std::string, 6> SummaryReader::read_judge_ratings(const ImageViewRGB32& screen) const{
+    if (!is_judge_view(screen)){
+        return {};
+    }
+    // HP, Attack, Defense, Special Attack, Special Defense, Speed.
+    return {
+        read_judge_text(screen, judge_box(260, 292, 512, 329), false),
+        read_judge_text(screen, judge_box(513, 414, 757, 454), false),
+        read_judge_text(screen, judge_box(511, 667, 757, 708), false),
+        read_judge_text(screen, judge_box(15, 414, 263, 454), false),
+        read_judge_text(screen, judge_box(15, 667, 263, 708), false),
+        read_judge_text(screen, judge_box(260, 694, 512, 736), false),
+    };
 }
 
 class Test_SummaryReader_Numbers : public ImageUnitTest{
@@ -357,7 +457,38 @@ private:
     std::string m_expected;
 };
 
+class Test_JudgeLabel : public UnitTest{
+public:
+    Test_JudgeLabel(std::string input, std::string expected)
+        : UnitTest("PokemonHome::JudgeLabel - " + input)
+        , m_input(std::move(input))
+        , m_expected(std::move(expected))
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::string actual = canonical_judge_rating(normalize_judge_text(m_input));
+        if (actual != m_expected){
+            return UnitTestResult("Expected: " + m_expected + ", received: " + actual);
+        }
+        return true;
+    }
+
+private:
+    std::string m_input;
+    std::string m_expected;
+};
+
 void add_tests_SummaryReader(UnitTestDatabase& database){
+    database.add<Test_JudgeLabel>("Best", "best");
+    database.add<Test_JudgeLabel>("Fantastic", "fantastic");
+    database.add<Test_JudgeLabel>("Very good", "very good");
+    database.add<Test_JudgeLabel>("Pretty good", "pretty good");
+    database.add<Test_JudgeLabel>("Decent", "decent");
+    database.add<Test_JudgeLabel>("No good", "no good");
+    database.add<Test_JudgeLabel>("Hyper trained!", "hyper trained");
+    database.add<Test_JudgeLabel>("Be", "");
+    database.add<Test_JudgeLabel>("31", "");
+    database.add<Test_JudgeLabel>("Judge", "");
     //Numbers
     database.add<Test_SummaryReader_Numbers>("PokemonHome/SummaryScreen/annihilape_Regular.png", 979, 493124, 75);
     database.add<Test_SummaryReader_Numbers>("PokemonHome/SummaryScreen/bidoof_Regular.png", 399, 4610, 5);

@@ -98,7 +98,8 @@ void read_summary_screen(
     SingleSwitchProgramEnvironment& env, 
     CollectedPokemonInfo& cur_pokemon_info, 
     Language ot_name_language, 
-    Language home_language
+    Language home_language,
+    bool scan_judge
 ){
     VideoOverlaySet video_overlay_set(env.console);
 
@@ -184,7 +185,13 @@ void read_summary_screen(
 
     cur_pokemon_info.origin_mark = origin_mark_reader.read_mark(screen);
 
-    cur_pokemon_info.language_of_origin = summary_reader.read_language_of_origin(screen);
+    if (scan_judge){
+        // The Judge banner replaces the language tag. Do not OCR that region as a language.
+        cur_pokemon_info.language_of_origin.clear();
+        cur_pokemon_info.judge_ratings = summary_reader.read_judge_ratings(screen);
+    }else{
+        cur_pokemon_info.language_of_origin = summary_reader.read_language_of_origin(screen);
+    }
 
     env.log_to_ui(create_overlay_info(cur_pokemon_info));
     video_overlay_set.clear();
@@ -192,10 +199,34 @@ void read_summary_screen(
     // NOTE edit when adding new struct members (detections go here likely)
 }
 
+// HOME resets summary view when a Pokémon is opened from the box grid,
+// but R keeps the current view. Always verify rather than assuming the mode.
+static void enter_judge_view(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    SummaryReader reader;
+    SummaryScreenDetector summary;
+    for (size_t attempt = 0; attempt < 3; attempt++){
+        const VideoSnapshot screen = env.console.video().snapshot();
+        if (!screen || !summary.detect(screen)){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT, "Lost HOME summary screen during Judge scan.", env.console
+            );
+        }
+        if (reader.is_judge_view(screen)){
+            return;
+        }
+        if (attempt < 2){
+            pbf_press_button(context, BUTTON_Y, 80ms, 800ms);
+            context.wait_for_all_requests();
+        }
+    }
+    env.log_warning("Could not verify Judge view after two Y inputs; ratings for this slot will be unknown.");
+}
+
 std::vector<std::optional<CollectedPokemonInfo>> scan_box_range(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     size_t first_box, size_t box_count,
-    const std::vector<SortingRule>& sort_preferences, Language ot_name_language, Language home_language
+    const std::vector<SortingRule>& sort_preferences, Language ot_name_language, Language home_language,
+    bool scan_judge
 ){
     std::vector<std::optional<CollectedPokemonInfo>> boxes_data;
     boxes_data.reserve(box_count * BOX_ROWS * BOX_COLS);
@@ -218,6 +249,20 @@ std::vector<std::optional<CollectedPokemonInfo>> scan_box_range(
 
         navigate_to_box_slot(env, context, {box, first_pokemon_slot[0], first_pokemon_slot[1]});
         env.log_to_ui("Checking Summary...");
+        if (scan_judge){
+            const VideoSnapshot screen = env.console.video().snapshot();
+            BoxViewDetector box_view;
+            const auto selection = screen ? SelectionArrowDetector().detect(screen) : std::nullopt;
+            if (!screen || !box_view.detect(screen, false) || !selection || selection->is_hand
+                || selection->mode != BoxSelectionMode::Normal
+                || selection->location != BoxSelectionLocation::Grid
+                || selection->row != first_pokemon_slot[0] || selection->column != first_pokemon_slot[1]
+            ){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT, "Expected normal selection with an empty hand at the summary slot.", env.console
+                );
+            }
+        }
 
         MenuSelectionArrowWatcher menu_arrow_watcher(COLOR_RED);
         pbf_press_button(context, BUTTON_A, 80ms, 0ms);
@@ -253,13 +298,21 @@ std::vector<std::optional<CollectedPokemonInfo>> scan_box_range(
                     continue;
                 }
 
-                read_summary_screen(env, *pokemon, ot_name_language, home_language);
+                if (scan_judge){
+                    enter_judge_view(env, context);
+                }
+                read_summary_screen(env, *pokemon, ot_name_language, home_language, scan_judge);
 
                 pbf_press_button(context, BUTTON_R, 80ms, 300ms);
                 context.wait_for_all_requests();
                 FrozenImageDetector frozen(COLOR_GREEN, {0.388, 0.238, 0.109, 0.062}, 80ms, 20);
                 frozen.make_overlays(video_overlay_set);
-                wait_until(env.console, context, 5s, {frozen});
+                const auto frozen_result = wait_until(env.console, context, 5s, {frozen});
+                if (scan_judge && frozen_result != 0){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::NO_ERROR_REPORT, "HOME summary did not settle after R.", env.console
+                    );
+                }
             }
         }
 

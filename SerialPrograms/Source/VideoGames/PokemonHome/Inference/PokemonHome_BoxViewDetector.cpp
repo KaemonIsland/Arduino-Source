@@ -71,7 +71,36 @@ private:
     bool m_holding_pokemon;
 };
 
+// Reproduce a capture's blue-shifted header using existing public fixtures.
+class Test_StorageHeaderColorShift : public ImageUnitTest{
+public:
+    Test_StorageHeaderColorShift(const std::string& image, StorageViewHeader expected)
+        : ImageUnitTest("PokemonHome::StorageHeaderColorShift - " + image, {image})
+        , m_expected(expected)
+    {}
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        ImageRGB32 shifted = images[0].copy();
+        const ImagePixelBox header = floatbox_to_pixelbox(shifted, STORAGE_HEADER_STRIP);
+        for (size_t y = header.min_y; y < header.max_y; y++){
+            for (size_t x = header.min_x; x < header.max_x; x++){
+                shifted.pixel(x, y) = 0xff05a8be;
+            }
+        }
+        if (classify_storage_header(shifted) != m_expected){
+            return "Incorrect storage view with a blue-shifted header.";
+        }
+        return true;
+    }
+private:
+    StorageViewHeader m_expected;
+};
+
 void add_tests_BoxViewDetector(UnitTestDatabase& database){
+    database.add<Test_StorageHeaderColorShift>("PokemonHome/BoxView/SelectionArrow_Normal_Grid_Row0_Column1_01.png", StorageViewHeader::BoxView);
+    database.add<Test_StorageHeaderColorShift>("PokemonHome/PageView/Page01_Box013_Normal_Grid_R2C0_Frame01.png", StorageViewHeader::PageView);
     database.add<Test_BoxViewDetector>("PokemonHome/BoxView/SelectionHand_Normal_Grid_Row0_Column0_01.png", true, true);
     database.add<Test_BoxViewDetector>("PokemonHome/BoxView/SelectionHand_Normal_Grid_Row2_Column5_01.png", true, true);
     database.add<Test_BoxViewDetector>("PokemonHome/BoxView/SelectionHand_Normal_Grid_Row3_Column0_01.png", true, true);
